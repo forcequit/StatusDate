@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sd_bg">#FFF7F4F0</color>
+    <color name="sd_surface">#FFFFFFFF</color>
+    <color name="sd_ink">#FF1A1A1A</color>
+    <color name="sd_muted">#FF6B6560</color>
+    <color name="sd_accent">#FF2F5D50</color>
+    <color name="sd_accent_soft">#1A2F5D50</color>
+    <color name="sd_divider">#1A1A1A1A</color>
+    <color name="sd_preview_bg">#FF111111</color>
+    <color name="ic_launcher_background">#FF2F5D50</color>
+</resources>
