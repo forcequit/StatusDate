@@ -41,6 +41,8 @@ class StatusDateAccessibilityService : AccessibilityService() {
     private var leftText: TextView? = null
     private var rightText: TextView? = null
     private var cutoutSpacer: View? = null
+    private var wifiText: TextView? = null
+    private var wifiMonitor: WifiSsidMonitor? = null
     private var windowManager: WindowManager? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -99,6 +101,7 @@ class StatusDateAccessibilityService : AccessibilityService() {
         createOverlay()
         prefs.registerListener(preferenceListener)
         registerSystemReceiver()
+        wifiMonitor = WifiSsidMonitor(this) { applyPrefsToOverlay() }.also { it.start() }
         refreshOverlay(forceWeather = true)
         scheduleMidnightCheck()
         mainHandler.post(tempPollRunnable)
@@ -121,7 +124,10 @@ class StatusDateAccessibilityService : AccessibilityService() {
             unregisterReceiver(systemReceiver)
         } catch (_: Exception) {
         }
+        wifiMonitor?.stop()
+        wifiMonitor = null
         removeOverlay()
+
         if (instance === this) {
             instance = null
         }
@@ -129,6 +135,7 @@ class StatusDateAccessibilityService : AccessibilityService() {
     }
 
     fun onScreenOn() {
+        wifiMonitor?.refresh()
         refreshOverlay(forceWeather = false)
         WeatherUpdater.refreshIfStale(this)
         scheduleMidnightCheck()
@@ -136,6 +143,8 @@ class StatusDateAccessibilityService : AccessibilityService() {
 
     fun refreshOverlay(forceWeather: Boolean) {
         mainHandler.post {
+            // Pick up SSID changes that happened while permissions were being granted.
+            wifiMonitor?.refresh()
             applyPrefsToOverlay()
             if (forceWeather) {
                 WeatherUpdater.refreshIfStale(this, force = true)
@@ -149,6 +158,7 @@ class StatusDateAccessibilityService : AccessibilityService() {
         leftText = root.findViewById(R.id.leftText)
         rightText = root.findViewById(R.id.rightText)
         cutoutSpacer = root.findViewById(R.id.cutoutSpacer)
+        wifiText = root.findViewById(R.id.wifiText)
         overlayRoot = root
         windowManager?.addView(root, buildLayoutParams())
         root.post { applyPrefsToOverlay() }
@@ -164,6 +174,7 @@ class StatusDateAccessibilityService : AccessibilityService() {
         leftText = null
         rightText = null
         cutoutSpacer = null
+        wifiText = null
     }
 
     private fun buildLayoutParams(): WindowManager.LayoutParams {
@@ -220,10 +231,25 @@ class StatusDateAccessibilityService : AccessibilityService() {
             batteryCharging = batteryCharging
         )
 
+        val wifiName = if (prefs.showWifi) {
+            WifiSsidMonitor.forDisplay(wifiMonitor?.ssid)
+        } else {
+            null
+        }
+        wifiText?.let { tv ->
+            if (wifiName.isNullOrEmpty()) {
+                tv.text = ""
+                tv.visibility = View.GONE
+            } else {
+                tv.text = wifiName
+                tv.visibility = View.VISIBLE
+            }
+        }
+
         val textColor = resolveTextColor()
         val typeface = resolveTypeface(prefs.fontWeight)
         val fontSp = prefs.fontSizeSp
-        listOf(leftText, rightText).forEach { tv ->
+        listOf(leftText, rightText, wifiText).forEach { tv ->
             tv ?: return@forEach
             tv.setTextColor(textColor)
             tv.typeface = typeface

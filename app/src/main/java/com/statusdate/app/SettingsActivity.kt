@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -54,6 +55,90 @@ class SettingsActivity : AppCompatActivity() {
             updateLocationUi()
         }
 
+    private val wifiFinePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            updateWifiPermissionUi()
+            updatePreview()
+            StatusDateAccessibilityService.instance?.refreshOverlay(forceWeather = false)
+            // Android 11+ never offers "Allow all the time" in the dialog, so send the user
+            // to the Location permission page to pick it (needed while the overlay runs in the background).
+            if (WifiSsidMonitor.hasFineLocation(this) &&
+                !WifiSsidMonitor.hasBackgroundLocation(this) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+            ) {
+                Toast.makeText(
+                    this,
+                    "Now choose Permissions → Location → \"Allow all the time\" so the Wi-Fi name stays visible",
+                    Toast.LENGTH_LONG
+                ).show()
+                openAppDetails()
+            }
+        }
+
+    private val wifiBackgroundPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            updateWifiPermissionUi()
+            updatePreview()
+        }
+
+    private fun openAppDetails() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+        }
+        startActivity(intent)
+    }
+
+    private fun updateWifiPermissionUi() {
+        val fine = WifiSsidMonitor.hasFineLocation(this)
+        val background = WifiSsidMonitor.hasBackgroundLocation(this)
+        val locationOn = WifiSsidMonitor.isLocationEnabled(this)
+        val current = WifiSsidMonitor.currentSsid(this)
+        val status: String
+        var button: String? = null
+        when {
+            !fine -> {
+                status = "Wi-Fi name: needs Precise location permission. The rest of the bar works without it."
+                button = "Allow precise location"
+            }
+            !background -> {
+                status = "Wi-Fi name: set Location to \"Allow all the time\", otherwise Android hides the name while StatusDate runs in the background."
+                button = "Allow all the time"
+            }
+            !locationOn -> {
+                status = "Wi-Fi name: turn on Location (the phone's Location switch) — Android hides Wi-Fi names while it is off."
+                button = "Open Location settings"
+            }
+            current != null -> status = "Wi-Fi name access: allowed — connected to $current"
+            else -> status = "Wi-Fi name access: allowed — not connected to Wi-Fi right now"
+        }
+        binding.wifiPermissionStatus.text = status
+        binding.wifiPermissionButton.visibility = if (button == null) View.GONE else View.VISIBLE
+        if (button != null) binding.wifiPermissionButton.text = button
+    }
+
+    private fun onWifiPermissionButton() {
+        when {
+            !WifiSsidMonitor.hasFineLocation(this) -> {
+                wifiFinePermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            }
+            !WifiSsidMonitor.hasBackgroundLocation(this) -> {
+                if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                    wifiBackgroundPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                } else {
+                    openAppDetails()
+                }
+            }
+            !WifiSsidMonitor.isLocationEnabled(this) -> {
+                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
@@ -67,14 +152,17 @@ class SettingsActivity : AppCompatActivity() {
         updatePreview()
         updateLastUpdated()
         updateLocationUi()
+        updateWifiPermissionUi()
     }
 
     override fun onResume() {
         super.onResume()
+        StatusDateAccessibilityService.instance?.refreshOverlay(forceWeather = false)
         updateAccessibilityStatus()
         updatePreview()
         updateLastUpdated()
         updateLocationUi()
+        updateWifiPermissionUi()
     }
 
     private fun setupSpinners() {
@@ -108,6 +196,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.showTempSwitch.isChecked = prefs.showTemperature
         binding.showWindSwitch.isChecked = prefs.showWind
         binding.showBatterySwitch.isChecked = prefs.showBattery
+        binding.showWifiSwitch.isChecked = prefs.showWifi
         binding.fahrenheitSwitch.isChecked = prefs.useFahrenheit
 
         binding.dateFormatSpinner.setSelection(prefs.datePreset.ordinal)
@@ -144,12 +233,7 @@ class SettingsActivity : AppCompatActivity() {
                 applySetupCardState(accessibilityEnabled = true)
             }
         }
-        binding.openAppInfoButton.setOnClickListener {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", packageName, null)
-            }
-            startActivity(intent)
-        }
+        binding.openAppInfoButton.setOnClickListener { openAppDetails() }
         binding.openAccessibilityButton.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -186,6 +270,13 @@ class SettingsActivity : AppCompatActivity() {
             prefs.showBattery = checked
             updatePreview()
         }
+        binding.showWifiSwitch.setOnCheckedChangeListener { _, checked ->
+            if (updatingUi) return@setOnCheckedChangeListener
+            prefs.showWifi = checked
+            updateWifiPermissionUi()
+            updatePreview()
+        }
+        binding.wifiPermissionButton.setOnClickListener { onWifiPermissionButton() }
         binding.fahrenheitSwitch.setOnCheckedChangeListener { _, checked ->
             if (updatingUi) return@setOnCheckedChangeListener
             prefs.useFahrenheit = checked
@@ -414,12 +505,22 @@ class SettingsActivity : AppCompatActivity() {
     private fun updatePreview() {
         val use24 = prefs.use24Hour ?: DateFormat.is24HourFormat(this)
         val battery = BatteryHelper.read(this)
-        binding.previewLeft.text = DateFormatter.formatLeft(
+        val left = DateFormatter.formatLeft(
             showTime = prefs.showTime,
             showDate = prefs.showDate,
             use24Hour = use24,
             datePattern = prefs.activeDatePattern()
         )
+        val wifi = if (prefs.showWifi) {
+            WifiSsidMonitor.forDisplay(WifiSsidMonitor.currentSsid(this))
+        } else {
+            null
+        }
+        binding.previewLeft.text = when {
+            wifi.isNullOrEmpty() -> left
+            left.isEmpty() -> wifi
+            else -> "$left  $wifi"
+        }
         binding.previewRight.text = DateFormatter.formatRight(
             showTemperature = prefs.showTemperature,
             cachedTempC = prefs.cachedTempC,

@@ -233,6 +233,30 @@
             android:textColor="@color/sd_ink" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/showWifiSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/show_wifi"
+            android:textColor="@color/sd_ink" />
+
+        <TextView
+            android:id="@+id/wifiPermissionStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/sd_muted"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/wifiPermissionButton"
+            style="@style/Widget.StatusDate.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:text="@string/wifi_permission_button"
+            android:visibility="gone" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/fahrenheitSwitch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

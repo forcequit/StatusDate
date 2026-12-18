@@ -50,6 +50,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_WIND, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_WIND, value).apply()
 
+    /** Show the connected Wi-Fi network name (SSID) after the date. Default ON. */
+    var showWifi: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_WIFI, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHOW_WIFI, value).apply()
+
     var showBattery: Boolean
         get() = prefs.getBoolean(KEY_SHOW_BATTERY, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_BATTERY, value).apply()
@@ -194,6 +199,7 @@ class Prefs(context: Context) {
         private const val KEY_SHOW_TEMP = "show_temp"
         private const val KEY_SHOW_WIND = "show_wind"
         private const val KEY_SHOW_BATTERY = "show_battery"
+        private const val KEY_SHOW_WIFI = "show_wifi"
         private const val KEY_USE_24H = "use_24h"
         private const val KEY_DATE_PRESET = "date_preset"
         private const val KEY_CUSTOM_PATTERN = "custom_pattern"

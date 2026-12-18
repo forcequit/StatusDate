@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">StatusDate</string>
-    <string name="accessibility_service_description">Replaces the status bar with live time, date, outdoor temperature, wind, and battery. StatusDate does not read screen content and remains non-interactive so the notification shade still works.</string>
+    <string name="accessibility_service_description">Replaces the status bar with live time, date, outdoor temperature, wind, battery, and Wi-Fi network name. StatusDate does not read screen content and remains non-interactive so the notification shade still works.</string>
     <string name="settings_title">StatusDate</string>
     <string name="accessibility_enabled">Accessibility service: On</string>
     <string name="accessibility_disabled">Accessibility service: Off — finish setup below</string>
@@ -22,6 +22,8 @@
     <string name="show_temperature">Show outdoor temperature</string>
     <string name="show_wind">Show wind (Beaufort)</string>
     <string name="show_battery">Show battery %</string>
+    <string name="show_wifi">Show Wi-Fi network name</string>
+    <string name="wifi_permission_button">Allow Wi-Fi name access</string>
     <string name="use_24h">24-hour time</string>
     <string name="date_format">Date format</string>
     <string name="custom_pattern">Custom pattern</string>
